@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {Studio} from './core.mjs';
+const d=mkdtempSync(join(tmpdir(),'jatune-test-'));
+let s=new Studio(join(d,'stage'));let passes=0;
+const check=(name,fn)=>{fn();console.log('PASS',name);passes++};
+const audio=(seconds)=>{const path=join(d,seconds+'.mp3');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-t',String(seconds),'-b:a','64k',path]);return readFileSync(path)};
+try{
+let ids=s.importCatalog('Fluxentra | HyperCore Energy | Álbum | Test A | Synthetic only\nFluxentra | HyperCore Energy | Álbum | Test B | Synthetic only');
+check('idempotent import and playlist',()=>{assert.deepEqual(s.importCatalog('Fluxentra | HyperCore Energy | Álbum | Test A | Synthetic only'),[ids[0]]);assert.equal(s.playlists().length,2)});
+for(const id of ids)s.queue(id);
+s.close();s=new Studio(join(d,'stage'));
+check('queue persists after reopen',()=>assert.equal(s.list()[0].status,'awaiting_authorized_provider'));
+const a=audio(123),b=audio(145),short=audio(100);
+s.ingest(ids[0],'A',a);
+check('one complete version cannot seal',()=>assert.throws(()=>s.seal(ids[0])));
+check('duplicate external ID idempotent',()=>assert.equal(s.ingest(ids[0],'A',a).external,'A'));
+s.ingest(ids[0],'B',b);
+check('shortest complete version in range',()=>{assert.equal(s.seal(ids[0]).state,'master_pending');assert.ok(s.list()[0].seconds<124)});
+s.ingest(ids[1],'C',short);s.ingest(ids[1],'D',b);
+check('out of range excluded',()=>{s.seal(ids[1]);assert.ok(s.list()[1].seconds>144)});
+check('export refuses incomplete masters',()=>assert.throws(()=>s.export({project:1})));
+await s.workOnce();await s.workOnce();
+check('FFmpeg masters persisted',()=>assert.ok(s.list().every(x=>x.status==='mastered')));
+const z=join(d,'package.zip');writeFileSync(z,s.export({project:1}));
+check('ZIP only MP3 organized by project and artist',()=>{const paths=execFileSync('python',['-c','import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("\\n".join(z.namelist()))',z]).toString().trim().split('\n');assert.deepEqual(paths,['HyperCore Energy - Fluxentra/Test A.mp3','HyperCore Energy - Fluxentra/Test B.mp3'])});
+check('release draft only',()=>assert.equal(s.release(1).published,false));
+const backup=join(d,'backup.sqlite');s.backup(backup);
+const restored=new Studio(join(d,'restore'));restored.close();writeFileSync(join(d,'restore','studio.sqlite'),readFileSync(backup));const r=new Studio(join(d,'restore'));
+check('verified database restore',()=>assert.equal(r.list().length,2));r.close();
+console.log(passes+' tests passed; 0 Suno calls; 0 credits.');
+}finally{s.close();rmSync(d,{recursive:true,force:true})}

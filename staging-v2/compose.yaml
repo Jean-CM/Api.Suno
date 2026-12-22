@@ -1,0 +1,16 @@
+services:
+  studio:
+    build: .
+    environment:
+      STUDIO_DATA: /data
+      STUDIO_HOST: 0.0.0.0
+      STUDIO_KEY: ${STUDIO_KEY:?set a staging-only key}
+    volumes:
+      - stage_data:/data
+    networks: [isolated]
+    restart: "no"
+networks:
+  isolated:
+    internal: true
+volumes:
+  stage_data:
