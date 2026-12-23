@@ -1,0 +1,47 @@
+{
+  "edition": "personal",
+  "access": {
+    "publicRegistration": false,
+    "ownerOnly": true
+  },
+  "features": {
+    "subscriptions": false,
+    "checkout": false,
+    "thirdPartyDistribution": false,
+    "externalGeneration": false,
+    "externalPublication": false
+  },
+  "audio": {
+    "minSeconds": 121,
+    "maxSeconds": 155,
+    "selection": [
+      "shortest_valid_complete",
+      "smallest_bytes"
+    ],
+    "autoMaster": true,
+    "playlist": true
+  },
+  "deployment": {
+    "target": "AWS Amplify Gen 2",
+    "region": "us-east-2",
+    "database": "DynamoDB",
+    "storage": "private S3",
+    "worker": "JMAR CLOUD",
+    "orchestrator": "n8n",
+    "publicInboundPorts": false,
+    "railwayRetirementRequiresVerifiedBackup": true
+  },
+  "releaseGates": [
+    "owner authentication verified",
+    "backup and restore verified",
+    "cost review",
+    "authorized provider integration",
+    "distribution rights and AI policy verified",
+    "explicit release approval"
+  ],
+  "pilot": {
+    "artist": "Fluxentra",
+    "project": "HyperCore Energy",
+    "tracks": 10
+  }
+}
